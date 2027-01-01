@@ -1,0 +1,403 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Inventory System</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 25px;
+    font-family: Arial, sans-serif;
+    background: #f3f4f8;
+    color: #333;
+}
+
+header {
+    background: #714B67;
+    color: white;
+    padding: 22px;
+    border-radius: 12px;
+    text-align: center;
+    margin-bottom: 25px;
+}
+
+.dashboard {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.card {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px #ddd;
+}
+
+.card h3 {
+    color: #714B67;
+    margin-top: 0;
+}
+
+.card h2 {
+    font-size: 27px;
+    margin-bottom: 0;
+}
+
+.section {
+    background: white;
+    padding: 22px;
+    border-radius: 12px;
+    margin-bottom: 22px;
+    box-shadow: 0 2px 8px #ddd;
+}
+
+input {
+    padding: 12px;
+    margin: 5px;
+    border: 1px solid #ccc;
+    border-radius: 7px;
+    max-width: 100%;
+}
+
+button {
+    padding: 11px 16px;
+    border: none;
+    border-radius: 7px;
+    background: #714B67;
+    color: white;
+    cursor: pointer;
+    margin: 3px;
+}
+
+button:hover {
+    opacity: 0.85;
+}
+
+.edit {
+    background: #2878bd;
+}
+
+.delete {
+    background: #d9534f;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    background: white;
+}
+
+th, td {
+    padding: 13px;
+    border: 1px solid #ddd;
+    text-align: center;
+}
+
+th {
+    background: #714B67;
+    color: white;
+}
+
+.low {
+    color: #d9534f;
+    font-weight: bold;
+}
+
+.good {
+    color: green;
+    font-weight: bold;
+}
+
+.table-container {
+    overflow-x: auto;
+}
+
+#message {
+    color: #714B67;
+    font-weight: bold;
+}
+
+@media(max-width: 600px) {
+    body {
+        padding: 12px;
+    }
+
+    .section {
+        padding: 12px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>Smart Inventory System</h1>
+    <p>Manage your products smartly and easily</p>
+</header>
+
+<div class="dashboard">
+
+    <div class="card">
+        <h3>Total Products</h3>
+        <h2 id="totalProducts">0</h2>
+    </div>
+
+    <div class="card">
+        <h3>Total Stock Value</h3>
+        <h2 id="totalValue">₹0</h2>
+    </div>
+
+    <div class="card">
+        <h3>Low Stock Items</h3>
+        <h2 id="lowStock">0</h2>
+    </div>
+
+</div>
+
+<div class="section">
+    <h2 id="formTitle">Add New Product</h2>
+
+    <input type="text" id="name" placeholder="Product Name">
+
+    <input type="number" id="qty"
+        placeholder="Quantity" min="0" step="1">
+
+    <input type="number" id="price"
+        placeholder="Price (₹)" min="0" step="0.01">
+
+    <button onclick="addProduct()" id="saveBtn">
+        Add Product
+    </button>
+
+    <button onclick="cancelEdit()" id="cancelBtn"
+        style="display:none;">
+        Cancel Edit
+    </button>
+
+    <p id="message"></p>
+</div>
+
+<div class="section">
+    <h2>Product Inventory</h2>
+
+    <input type="text" id="search"
+        placeholder="Search products..."
+        oninput="displayProducts()">
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Quantity</th>
+                    <th>Price</th>
+                    <th>Total Value</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody id="products"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+
+let inventory = [];
+
+try {
+    inventory = JSON.parse(
+        localStorage.getItem("inventory") || "[]"
+    );
+
+    if (!Array.isArray(inventory)) inventory = [];
+} catch {
+    inventory = [];
+}
+
+let editIndex = -1;
+
+function saveData() {
+    localStorage.setItem(
+        "inventory",
+        JSON.stringify(inventory)
+    );
+}
+
+function addProduct() {
+
+    let name = document.getElementById("name").value.trim();
+    let qtyInput = document.getElementById("qty").value;
+    let priceInput = document.getElementById("price").value;
+
+    let qty = Number(qtyInput);
+    let price = Number(priceInput);
+
+    if (!name || qtyInput === "" || priceInput === "") {
+        alert("Please fill all fields!");
+        return;
+    }
+
+    if (!Number.isInteger(qty) || qty < 0 ||
+        !Number.isFinite(price) || price < 0) {
+        alert("Enter valid quantity and price!");
+        return;
+    }
+
+    let product = {
+        name: name,
+        qty: qty,
+        price: price
+    };
+
+    if (editIndex === -1) {
+        inventory.push(product);
+        document.getElementById("message").innerText =
+            "Product added successfully!";
+    } else {
+        inventory[editIndex] = product;
+        editIndex = -1;
+        document.getElementById("message").innerText =
+            "Product updated successfully!";
+    }
+
+    saveData();
+    clearForm();
+    displayProducts();
+}
+
+function clearForm() {
+    document.getElementById("name").value = "";
+    document.getElementById("qty").value = "";
+    document.getElementById("price").value = "";
+
+    document.getElementById("formTitle").innerText =
+        "Add New Product";
+
+    document.getElementById("saveBtn").innerText =
+        "Add Product";
+
+    document.getElementById("cancelBtn").style.display =
+        "none";
+}
+
+function editProduct(index) {
+    let item = inventory[index];
+
+    document.getElementById("name").value = item.name;
+    document.getElementById("qty").value = item.qty;
+    document.getElementById("price").value = item.price;
+
+    editIndex = index;
+
+    document.getElementById("formTitle").innerText =
+        "Edit Product";
+
+    document.getElementById("saveBtn").innerText =
+        "Update Product";
+
+    document.getElementById("cancelBtn").style.display =
+        "inline-block";
+
+    window.scrollTo(0, 0);
+}
+
+function cancelEdit() {
+    editIndex = -1;
+    clearForm();
+}
+
+function deleteProduct(index) {
+    if (confirm("Are you sure you want to delete this product?")) {
+        inventory.splice(index, 1);
+        saveData();
+        displayProducts();
+    }
+}
+
+function displayProducts() {
+
+    let table = document.getElementById("products");
+    let search = document.getElementById("search")
+        .value.toLowerCase();
+
+    table.innerHTML = "";
+
+    let totalValue = 0;
+    let lowStock = 0;
+
+    inventory.forEach((item, index) => {
+
+        totalValue += item.qty * item.price;
+
+        if (item.qty < 5) {
+            lowStock++;
+        }
+
+        if (!item.name.toLowerCase().includes(search)) {
+            return;
+        }
+
+        let row = table.insertRow();
+
+        row.insertCell().innerText = item.name;
+        row.insertCell().innerText = item.qty;
+        row.insertCell().innerText =
+            "₹" + item.price.toFixed(2);
+
+        row.insertCell().innerText =
+            "₹" + (item.qty * item.price).toFixed(2);
+
+        let status = row.insertCell();
+
+        if (item.qty < 5) {
+            status.innerText = "Low Stock";
+            status.className = "low";
+        } else {
+            status.innerText = "In Stock";
+            status.className = "good";
+        }
+
+        let actions = row.insertCell();
+
+        let editButton = document.createElement("button");
+        editButton.innerText = "Edit";
+        editButton.className = "edit";
+        editButton.onclick = () => editProduct(index);
+
+        let deleteButton = document.createElement("button");
+        deleteButton.innerText = "Delete";
+        deleteButton.className = "delete";
+        deleteButton.onclick = () => deleteProduct(index);
+
+        actions.appendChild(editButton);
+        actions.appendChild(deleteButton);
+    });
+
+    document.getElementById("totalProducts").innerText =
+        inventory.length;
+
+    document.getElementById("totalValue").innerText =
+        "₹" + totalValue.toFixed(2);
+
+    document.getElementById("lowStock").innerText =
+        lowStock;
+}
+
+displayProducts();
+
+</script>
+
+</body>
+</html>
